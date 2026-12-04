@@ -1,7 +1,7 @@
-/* Control de Riego v0.8.1 - Offline app shell. Nunca cachea teselas satelitales,
+/* Control de Riego v0.8.2 - Offline app shell. Nunca cachea teselas satelitales,
  * respuestas de Apps Script, solicitudes POST ni datos de operadores. */
 'use strict';
-const VERSION = 'icv-riego-shell-v0.8.1';
+const VERSION = 'icv-riego-shell-v0.8.2';
 const PREFIX = 'icv-riego-shell-';
 const SHELL = [
   './', './index.html', './supervision.html', './manifest.json', './config-publica.js',

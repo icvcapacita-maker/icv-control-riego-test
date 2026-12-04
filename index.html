@@ -95,6 +95,12 @@
     .meter-choice .hint{margin-top:7px}.meter-fields{background:#F7F9FB;border:1px solid #DFE5EA;padding:14px;border-radius:12px}
     .flow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .flow-result{padding:11px 12px;margin-top:11px;background:#E7F6ED;border:1px solid #B6E2C7;border-radius:9px;font-size:13px;color:#165B36}
+    .form-progress{padding:11px 13px;border:1px solid #E5D0AE;border-radius:10px;background:#FFF9EE;color:#805114;font-size:12px;line-height:1.5;margin:12px 0 10px}
+    .form-progress.ready{background:#EAF7EF;border-color:#BFE5CC;color:#17673C}
+    #startBtn:disabled{background:#A6AEB8;color:#F4F6F7;cursor:not-allowed;box-shadow:none}
+    .field :is(input,select)[aria-invalid="true"], #puntoChoices[aria-invalid="true"]{border:2px solid #C62828!important;box-shadow:0 0 0 2px rgba(198,40,40,.07)}
+    .form-error-summary{border:1px solid #F2B7B7;background:#FFF1F1;color:#8B1E1E;border-radius:10px;padding:11px;font-size:12px;margin:8px 0}
+    
     .flow-result strong{font-size:16px}.meter-fields p.hint{margin:9px 0 0}
     #litros[readonly]{background:#EAF4EF;border-color:#9ACFB1;font-weight:800}
     @media(max-width:500px){.flow-grid{grid-template-columns:1fr}}
@@ -209,7 +215,7 @@
               </select><div id="equipoIcvAyuda" class="hint">N.º ICV asociado: <strong id="icvAsociado">—</strong> · selección sin digitación manual</div></div>
             
             <div class="field wide"><label for="operador">Nombre del operador *</label><input id="operador" name="operador" maxlength="120" autocomplete="name" required placeholder="Nombre y apellido"></div>
-            <div class="field"><label for="turno">Turno *</label><select id="turno" name="turno" required><option value="DIA">Día (08:00–20:00)</option><option value="NOCHE">Noche (20:00–08:00)</option></select></div>
+            <div class="field"><label for="turno">Turno *</label><select id="turno" name="turno" required><option value="">Seleccionar turno</option><option value="DIA">Día (08:00–20:00)</option><option value="NOCHE">Noche (20:00–08:00)</option></select></div>
             <div class="field"><label for="litros" id="litrosEtiqueta">Agua cargada · ingreso manual *</label><div class="unit-wrap"><input id="litros" name="litros" type="number" min="1" max="100000" step="1" inputmode="numeric" required placeholder="Ej.: 10000"><span class="unit">litros</span></div></div>
             <div class="field wide meter-choice">
               <label class="check-inline" for="flujometroCheck"><input type="checkbox" id="flujometroCheck"> <strong>Registrar flujómetro (cuando aplique)</strong></label>
@@ -217,7 +223,6 @@
             </div>
             <div class="field wide meter-fields" id="flujometroCampos" hidden>
               <div class="flow-grid">
-                <div class="field"><label for="flujometroId">N.º / ID de flujómetro (opcional)</label><input id="flujometroId" maxlength="50" placeholder="Ej.: FM-TK41-01"></div>
                 <div class="field"><label for="flujometroUnidad">Unidad del contador *</label><select id="flujometroUnidad"><option value="M3">m³</option><option value="L">Litros (L)</option></select></div>
                 <div class="field"><label for="flujometroInicio">Lectura inicial *</label><input id="flujometroInicio" type="number" min="0" max="999999999" step="any" inputmode="decimal" placeholder="Ej.: 1250.50"></div>
                 <div class="field"><label for="flujometroFin">Lectura final *</label><input id="flujometroFin" type="number" min="0" max="999999999" step="any" inputmode="decimal" placeholder="Ej.: 1262.50"></div>
@@ -227,7 +232,7 @@
             </div>
             <div class="field wide"><label>Punto de carguío *</label>
               <div class="choice-row" id="puntoChoices" role="radiogroup" aria-label="Punto de carguío">
-                <label class="choice"><input type="radio" name="puntoCarguio" value="TK-41" checked> TK-41</label>
+                <label class="choice"><input type="radio" name="puntoCarguio" value="TK-41"> TK-41</label>
                 <label class="choice"><input type="radio" name="puntoCarguio" value="TK-42"> TK-42</label>
                 <label class="choice"><input type="radio" name="puntoCarguio" value="OTROS"> Otros</label>
               </div>
@@ -240,7 +245,9 @@
           <div style="height:14px"></div>
           <div class="notice"><span class="notice-icon">ⓘ</span><span>El GPS del celular requiere permiso de ubicación. La precisión puede variar según cobertura satelital, dispositivo y condiciones de la faena.</span></div>
           <div style="height:14px"></div>
-          <button class="button primary full" type="submit" id="startBtn">▶ &nbsp; Iniciar circuito y GPS</button><div class="active-form-note" id="formActiveNotice" hidden>✓ Circuito en curso · Los datos del equipo quedan bloqueados hasta finalizar.</div>
+          <div id="formProgress" class="form-progress" role="status" aria-live="polite">Completa todos los datos obligatorios para habilitar el inicio.</div>
+          <div id="formErrorSummary" class="form-error-summary" role="alert" hidden></div>
+          <button class="button primary full" type="submit" id="startBtn" disabled>▶ &nbsp; Iniciar circuito y GPS</button><div class="active-form-note" id="formActiveNotice" hidden>✓ Circuito en curso · Los datos del equipo quedan bloqueados hasta finalizar.</div>
         </form>
         <div class="install-operator" id="installOperatorPanel">
           <button id="installPwaButton" class="button light full" type="button">⬇ &nbsp; Instalar aplicación en esta tablet</button>
@@ -404,7 +411,7 @@
       </div></div>
     </section>
   </main>
-  <footer class="footer">ICV · Salares Norte · Control de Riego GPS v0.8.1 · Control de riego en tablet · Configurar la app con el vehículo detenido.</footer>
+  <footer class="footer">ICV · Salares Norte · Control de Riego GPS v0.8.2 · Control de riego en tablet · Configurar la app con el vehículo detenido.</footer>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -471,16 +478,15 @@
   let aguaManualAntesFlujo='';
   function datosFlujometro(){
     if(!$('flujometroCheck').checked)return {valido:true,aplica:false,id:'',inicio:null,fin:null,unidad:'',volumen:0};
-    const s=$('flujometroInicio').value.trim(),t=$('flujometroFin').value.trim(),unidad=$('flujometroUnidad').value,id=$('flujometroId').value.trim();
+    const s=$('flujometroInicio').value.trim(),t=$('flujometroFin').value.trim(),unidad=$('flujometroUnidad').value;
     if(!s||!t)return {valido:false,mensaje:'Ingresa las lecturas inicial y final del flujómetro.'};
     const inicio=Number(s),fin=Number(t),factor=unidad==='M3'?1000:1;
     if(!['M3','L'].includes(unidad)||!Number.isFinite(inicio)||!Number.isFinite(fin)||inicio<0||fin<=inicio||fin>999999999)
       return {valido:false,mensaje:'Revisa las lecturas: la final debe ser mayor que la inicial.'};
-    if(id&&(!safeInput(id)||id.length>50))return {valido:false,mensaje:'Revisa el identificador del flujómetro.'};
     const volumen=Math.round((fin-inicio)*factor);
     if(volumen<1||volumen>100000)return {valido:false,mensaje:'El volumen calculado debe estar entre 1 y 100.000 litros.'};
     if(Math.abs((fin-inicio)*factor-volumen)>.5)return {valido:false,mensaje:'Verifica las unidades y la resolución del contador.'};
-    return {valido:true,aplica:true,id,inicio,fin,unidad,volumen};
+    return {valido:true,aplica:true,id:'',inicio,fin,unidad,volumen};
   }
   function refrescarFlujometro(){
     const activo=$('flujometroCheck').checked;
@@ -493,17 +499,55 @@
     $('litros').value=f.valido?String(f.volumen):'';
     $('flujometroLitros').textContent=f.valido?dec(f.volumen,0)+' L':f.mensaje;
   }
-  function startFromForm(ev){ev.preventDefault();if(!estado.storageOK){warn('Almacenamiento local no disponible. No es seguro iniciar un circuito.');return;}if(estado.circuito){toast('Ya existe un circuito en curso.');return;}
+  // Validación única: se utiliza para habilitar el botón y nuevamente al iniciar.
+  // No crear registros ni comenzar GPS mientras falte un dato obligatorio.
+  function validarApertura(){
+    const problemas=[],campos=[];
+    const anotar=(mensaje,id)=>{problemas.push(mensaje);if(id)campos.push(id);};
+    const equipo=$('equipo').value.trim();
+    const operador=$('operador').value.trim().replace(/\s+/g,' ');
+    const turno=$('turno').value;
     const flujo=datosFlujometro();
-    if(!flujo.valido){toast(flujo.mensaje);return;}
-    const form={equipo:$('equipo').value.trim(),operador:$('operador').value.trim(),turno:$('turno').value,litros:flujo.aplica?flujo.volumen:Number($('litros').value),punto:document.querySelector('input[name="puntoCarguio"]:checked').value,otro:$('otroCarguio').value.trim(),supresor:$('supresorCheck').checked?Number($('supresorCantidad').value):0,flujo};
-    if(!['CA-08 · ICV 910','CA-09 · ICV 461','CA-10 · ICV 459','CA-11 · ICV 592','CA-12 · ICV 1009'].includes(form.equipo)){toast('Selecciona un camión aljibe del listado autorizado.');return;}
-    if(!safeInput(form.equipo)||form.equipo.length>80||!safeInput(form.operador)||form.operador.length>120){toast('Completa equipo y operador sin caracteres inválidos.');return;}
-    if(!['DIA','NOCHE'].includes(form.turno)||!Number.isInteger(form.litros)||form.litros<1||form.litros>100000){toast('Revisa turno y agua cargada (1–100.000 litros).');return;}
-    if(form.punto==='OTROS'&&!safeInput(form.otro)){toast('Especifica el punto de carguío.');return;}
-    if(!Number.isFinite(form.supresor)||form.supresor<0||form.supresor>10000||($('supresorCheck').checked&&form.supresor<=0)){toast('La cantidad de supresor debe expresarse en kg y ser positiva.');return;}
+    const litros=flujo.aplica?flujo.volumen:Number($('litros').value);
+    const checked=document.querySelector('input[name="puntoCarguio"]:checked');
+    const punto=checked?checked.value:'';
+    const otro=$('otroCarguio').value.trim();
+    const supresor=$('supresorCheck').checked?Number($('supresorCantidad').value):0;
+    if(!['CA-08 · ICV 910','CA-09 · ICV 461','CA-10 · ICV 459','CA-11 · ICV 592','CA-12 · ICV 1009'].includes(equipo))anotar('Selecciona un camión aljibe','equipo');
+    if(!safeInput(operador)||operador.length>120||operador.split(' ').length<2)anotar('Ingresa nombre y apellido del operador','operador');
+    if(!['DIA','NOCHE'].includes(turno))anotar('Selecciona el turno','turno');
+    if(!flujo.valido){
+      anotar('Flujómetro: '+flujo.mensaje, !$('flujometroInicio').value.trim()?'flujometroInicio':'flujometroFin');
+    }else if(!Number.isInteger(litros)||litros<1||litros>100000){
+      anotar('Ingresa los litros cargados (1 a 100.000 L)','litros');
+    }
+    if(!['TK-41','TK-42','OTROS'].includes(punto))anotar('Selecciona el punto de carguío','puntoChoices');
+    if(punto==='OTROS'&&(!safeInput(otro)||otro.length>80))anotar('Especifica el lugar de carguío','otroCarguio');
+    if($('supresorCheck').checked&&(!Number.isFinite(supresor)||supresor<=0||supresor>10000))anotar('Ingresa los kg de supresor cargados','supresorCantidad');
+    return {ok:problemas.length===0,problemas,campos,form:{equipo,operador,turno,litros,punto,otro,supresor,flujo}};
+  }
+  function actualizarHabilitacion(mostrarErrores=false){
+    const v=validarApertura(),activo=!!estado.circuito;
+    $('startBtn').disabled=!v.ok||!estado.storageOK||activo;
+    $('formProgress').classList.toggle('ready',v.ok&&estado.storageOK);
+    $('formProgress').textContent=!estado.storageOK?'No se puede iniciar: almacenamiento local no disponible.':v.ok?'✓ Registro completo. Puedes iniciar el circuito.':`Pendiente (${v.problemas.length}): `+v.problemas.join(' · ');
+    if(mostrarErrores){
+      $('formErrorSummary').hidden=v.ok;
+      $('formErrorSummary').textContent=v.ok?'':v.problemas.join(' · ');
+    }else if(v.ok)$('formErrorSummary').hidden=true;
+    for(const id of ['equipo','operador','turno','litros','puntoChoices','otroCarguio','supresorCantidad','flujometroInicio','flujometroFin']){
+      const el=$(id);if(el)el.removeAttribute('aria-invalid');
+    }
+    for(const id of v.campos){const el=$(id);if(el)el.setAttribute('aria-invalid','true');}
+    return v;
+  }
+  function startFromForm(ev){ev.preventDefault();
+    if(!estado.storageOK){warn('Almacenamiento local no disponible. No es seguro iniciar un circuito.');return;}
+    if(estado.circuito){toast('Ya existe un circuito en curso.');return;}
+    const v=actualizarHabilitacion(true);
+    if(!v.ok){const control=$(v.campos[0]);if(control)control.focus();toast('Completa los datos obligatorios antes de iniciar.');return;}
     if(!demoQuery&&(!window.isSecureContext||!navigator.geolocation)){warn('Para utilizar GPS debes abrir esta aplicación desde una URL HTTPS (por ejemplo, GitHub Pages), autorizar ubicación y usar un navegador compatible.');return;}
-    clearWarning();estado.circuito=createCircuit(form);estado.discarded=0;estado.currentSpeed=0;estado.excess=false;estado.gpsTime=null;estado.accuracy=null;estado.demoUsed=false;
+    clearWarning();estado.circuito=createCircuit(v.form);estado.discarded=0;estado.currentSpeed=0;estado.excess=false;estado.gpsTime=null;estado.accuracy=null;estado.demoUsed=false;
     if(!persistActive(true)){estado.circuito=null;return;}
     show('runningScreen');render();if(demoQuery){$('demoTools').hidden=false;text('gpsStatus','Modo simulación · sin GPS real');toast('Modo demostración activado. Los datos no son operacionales.');}
     else{iniciarGPS();requestWake();toast('Circuito abierto. Esperando señal GPS.');}
@@ -724,7 +768,7 @@
   }
   function cancelEmptyCircuit(){const c=estado.circuito;if(!c||c.puntos.length>0)return;if(!confirm('¿Cancelar esta apertura sin puntos GPS? No se guardará como circuito terminado.'))return;stopSensors();try{localStorage.removeItem(STORAGE.active);}catch(_){warn('No fue posible eliminar la apertura del almacenamiento local.');return;}resetForNew();toast('Apertura cancelada sin puntos GPS.');}
   function resetForNew(){estado.circuito=null;estado.gpsTime=null;estado.accuracy=null;estado.currentSpeed=0;estado.excess=false;estado.segments=[];estado.follow=true;estado.discarded=0;estado.saveTime=0;estado.demoUsed=false;$('demoTools').hidden=true;
-    $('startForm').reset();text('icvAsociado','—');aguaManualAntesFlujo='';$('supresorCantidadBox').hidden=true;$('otroCarguioBox').hidden=true;$('flujometroCampos').hidden=true;$('litros').readOnly=false;$('litrosEtiqueta').textContent='Agua cargada · ingreso manual *';$('modoAguaNota').textContent='Sin flujómetro: ingresa manualmente los litros cargados en el campo superior.';show('setupScreen');clearWarning();updatePending();}
+    $('startForm').reset();text('icvAsociado','—');aguaManualAntesFlujo='';$('supresorCantidadBox').hidden=true;$('otroCarguioBox').hidden=true;$('flujometroCampos').hidden=true;$('litros').readOnly=false;$('litrosEtiqueta').textContent='Agua cargada · ingreso manual *';$('modoAguaNota').textContent='Sin flujómetro: ingresa manualmente los litros cargados en el campo superior.';show('setupScreen');clearWarning();updatePending();actualizarHabilitacion();}
   function recoverCircuit(){const active=readStore(STORAGE.active,null);if(!validCircuit(active))return;estado.circuito=active;if(!Array.isArray(active.entregas_agua))active.entregas_agua=Array.isArray(active.resumen.entregas_agua)?active.resumen.entregas_agua:[];active.resumen.entregas_agua=active.entregas_agua;if(!Array.isArray(active.eventos_riego))active.eventos_riego=[];if(typeof active.regando!=='boolean')active.regando=false;estado.discarded=Number(active.descartadas)||0;estado.gpsTime=active.puntos.length?Date.parse(active.puntos.at(-1).fecha_iso):null;estado.accuracy=active.puntos.length?active.puntos.at(-1).precision_m:null;estado.currentSpeed=0;estado.excess=false;
     show('runningScreen');$('resumeNotice').hidden=false;$('demoTools').hidden=active.modo!=='DEMO'||active.puntos.length>0;$('demoRibbon').hidden=active.modo!=='DEMO';text('gpsStatus','GPS pendiente de reanudación');text('savedValue','Recuperado del dispositivo');render();toast('Se recuperó un circuito anterior. Presiona Reanudar GPS.');
   }
@@ -755,8 +799,10 @@
     document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('entregaOverlay').hidden)cerrarEntrega();});
     document.querySelectorAll('input[name="puntoCarguio"]').forEach(x=>x.addEventListener('change',()=>{$('otroCarguioBox').hidden=document.querySelector('input[name="puntoCarguio"]:checked').value!=='OTROS';}));
     $('supresorCheck').addEventListener('change',()=>{$('supresorCantidadBox').hidden=!$('supresorCheck').checked;});
-    $('flujometroCheck').addEventListener('change',()=>{if($('flujometroCheck').checked)aguaManualAntesFlujo=$('litros').value;refrescarFlujometro();});
-    for(const id of ['flujometroInicio','flujometroFin','flujometroUnidad'])$(id).addEventListener('input',refrescarFlujometro);
+    $('flujometroCheck').addEventListener('change',()=>{if($('flujometroCheck').checked)aguaManualAntesFlujo=$('litros').value;refrescarFlujometro();actualizarHabilitacion();});
+    for(const id of ['flujometroInicio','flujometroFin','flujometroUnidad'])$(id).addEventListener('input',()=>{refrescarFlujometro();actualizarHabilitacion();});
+    $('startForm').addEventListener('input',()=>actualizarHabilitacion());
+    $('startForm').addEventListener('change',()=>actualizarHabilitacion());
     $('startForm').addEventListener('submit',startFromForm);$('finishButton').addEventListener('click',finishCircuit);
     $('retryGpsButton').addEventListener('click',()=>{if(estado.circuito&&estado.circuito.modo!=='DEMO'){iniciarGPS();requestWake();}});
     $('newCircuitButton').addEventListener('click',resetForNew);$('cancelEmptyButton').addEventListener('click',cancelEmptyCircuit);$('demoBtn').addEventListener('click',demoPoints);
@@ -764,7 +810,7 @@
     window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);window.addEventListener('icv-leaflet-ready',initMap);
     document.addEventListener('visibilitychange',()=>{if(estado.circuito){persistActive(true);if(document.visibilityState==='visible')requestWake();}});
     window.addEventListener('pagehide',()=>{if(estado.circuito)persistActive(true);});
-    updateConnection();updatePending();initMap();recoverCircuit();tick();estado.timer=setInterval(tick,15000);conectarEtapa3();
+    updateConnection();updatePending();initMap();recoverCircuit();actualizarHabilitacion();tick();estado.timer=setInterval(tick,15000);conectarEtapa3();
   }
   /* --- ETAPA 3: sincronizacion verificable, historial y CSV --- */
   const SYNC_STORAGE = Object.freeze({
@@ -784,9 +830,11 @@
   function pendiente(c) {return c.estado_local!=='SINCRONIZADO';}
   function configNube() {
     const c=readStore(SYNC_STORAGE.config,{});
-    const token=c.recordar
+    let token='';
+    try {token=c.recordar
       ? (localStorage.getItem(SYNC_STORAGE.tokenLocal)||'')
-      : (sessionStorage.getItem(SYNC_STORAGE.tokenSesion)||'');
+      : (sessionStorage.getItem(SYNC_STORAGE.tokenSesion)||'');}
+    catch(_) {token=''; /* Guardado local puede seguir operando sin sincronización */}
     return {url:String(c.url||''),token,recordar:!!c.recordar,permitirDemo:!!c.permitirDemo};
   }
   function cargarConfig() {
@@ -1089,12 +1137,12 @@
     if(!list.length){toast('No hay circuitos cerrados para exportar.');return;}
     const fields=['circuito_id','fecha_operacion','equipo','patente','operador','turno','litros_cargados',
       'limite_velocidad_kmh','inicio_iso','fin_iso','distancia_km','velocidad_max_kmh',
-      'muestras_exceso','litros_por_km','puntos_esperados','flujometro_aplica','flujometro_id','flujometro_lectura_inicio','flujometro_lectura_termino','flujometro_unidad','flujometro_volumen_l','entregas_piscinas_l','entregas_perforadoras_l','numero_entregas','estado_local','sincronizado_en_iso'];
+      'muestras_exceso','litros_por_km','puntos_esperados','flujometro_aplica','flujometro_lectura_inicio','flujometro_lectura_termino','flujometro_unidad','flujometro_volumen_l','entregas_piscinas_l','entregas_perforadoras_l','numero_entregas','estado_local','sincronizado_en_iso'];
     const rows=list.map(c=>{const r=c.resumen,km=c.totalMetros/1000;
       return [r.circuito_id,r.fecha_operacion,r.equipo,r.patente,r.operador,r.turno,r.litros_cargados,
         r.limite_velocidad_kmh,r.inicio_iso,r.fin_iso,round(km,3),c.velocidad_max_kmh,
         c.muestras_exceso,km>0?round(r.litros_cargados/km,2):'',c.puntos.length,
-        r.flujometro_aplica===true?'SI':'NO',r.flujometro_id||'',r.flujometro_lectura_inicio??'',r.flujometro_lectura_termino??'',r.flujometro_unidad||'',r.flujometro_volumen_l||'',sumaEntregas(c,'PISCINA'),sumaEntregas(c,'PERFORADORA'),entregasCircuito(c).length,
+        r.flujometro_aplica===true?'SI':'NO',r.flujometro_lectura_inicio??'',r.flujometro_lectura_termino??'',r.flujometro_unidad||'',r.flujometro_volumen_l||'',sumaEntregas(c,'PISCINA'),sumaEntregas(c,'PERFORADORA'),entregasCircuito(c).length,
         c.estado_local,c.sincronizado_en_iso||''];});
     descargarCsv('ICV_Resumen_Circuitos.csv',fields,rows);
   }
@@ -1146,7 +1194,7 @@
 
   init();
   // Hook deliberadamente solo lectura para pruebas automatizadas; no altera telemetría.
-  window.ICV_RIEGO_DIAG=Object.freeze({version:'0.8.1',getState:()=>({activo:!!estado.circuito,puntos:estado.circuito?estado.circuito.puntos.length:0,regando:estado.circuito?estado.circuito.regando:false,tiempo_regando_min:estado.circuito?calcularMinutosRiego(estado.circuito):0,distancia_regando_km:estado.circuito?distanciaRegando(estado.circuito):0,distancia_m:estado.circuito?round(estado.circuito.totalMetros,2):0,descartadas:estado.discarded,estado_local:estado.circuito?estado.circuito.estado_local:'SIN_CIRCUITO',demo:demoQuery})});
+  window.ICV_RIEGO_DIAG=Object.freeze({version:'0.8.2',getState:()=>({activo:!!estado.circuito,puntos:estado.circuito?estado.circuito.puntos.length:0,regando:estado.circuito?estado.circuito.regando:false,tiempo_regando_min:estado.circuito?calcularMinutosRiego(estado.circuito):0,distancia_regando_km:estado.circuito?distanciaRegando(estado.circuito):0,distancia_m:estado.circuito?round(estado.circuito.totalMetros,2):0,descartadas:estado.discarded,estado_local:estado.circuito?estado.circuito.estado_local:'SIN_CIRCUITO',demo:demoQuery})});
 })();
 </script>
 <script>

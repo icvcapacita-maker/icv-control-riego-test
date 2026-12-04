@@ -123,7 +123,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
     </div>
   </main>
 </div>
-<footer class="foot">ICV · Ingeniería Civil Vicente · Faena Salares Norte · Control de Riego & GPS v0.8.1 · Informes con trazabilidad de circuitos recibidos.</footer>
+<footer class="foot">ICV · Ingeniería Civil Vicente · Faena Salares Norte · Control de Riego & GPS v0.8.2 · Informes con trazabilidad de circuitos recibidos.</footer>
 </div>
 <script src="./config-publica.js"></script>
 <script>
@@ -185,11 +185,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
    state.url=resolveBackendUrl();
    $('loginDiagnostico').textContent=state.url
      ? 'Conexion automatica preparada. Ingresa tu PIN para continuar.'
-     : 'Receptor sin configurar. El administrador debe publicar config-publica.js o preparar primero esta tablet.';
+     : 'Esta tablet es nueva: falta la URL pública /exec en config-publica.js de GitHub. El PIN no puede validarse hasta configurar el receptor.';
  }
  async function verificarBackend(){
    const url=state.url||resolveBackendUrl();
-   if(!validUrl(url))throw new Error('El receptor no esta preconfigurado. Contacta al administrador.');
+   if(!validUrl(url))throw new Error('El receptor no está preconfigurado para esta tablet. El administrador debe incorporar la URL /exec en config-publica.js del repositorio (sin tokens).');
    const r=await jsonp(url,{accion:'diagnostico_publico',nocache:Date.now()},12000);
    if(!r||!r.ok||r.version_panel!=='0.7.0')
      throw new Error('El backend no corresponde a la v0.7. En Apps Script selecciona Nueva versión → Implementar y comprueba la URL /exec.');
@@ -203,7 +203,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
    finally{b.disabled=false;}
  }
  async function login(e){e.preventDefault();$('loginError').hidden=true;const btn=$('loginBtn'),url=state.url||resolveBackendUrl();
-   if(!validUrl(url)){$('loginError').textContent='Conexion central no disponible. Pide al administrador que prepare la configuracion de esta tablet.';$('loginError').hidden=false;return;}
+   if(!validUrl(url)){$('loginError').textContent='No hay conexión configurada para esta tablet. Pide al administrador que configure config-publica.js con la URL /exec. No compartas ni publiques tokens.';$('loginError').hidden=false;return;}
    const pin=$('loginPin').value;if(!/^\d{4,8}$/.test(pin)){$('loginError').textContent='Introduce un PIN de 4 a 8 dígitos.';$('loginError').hidden=false;return;}
    btn.disabled=true;btn.textContent='Validando acceso…';const requestId=rand();
    try{
@@ -326,8 +326,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
    }catch(e){$('routeSub').textContent='No fue posible recuperar la ruta: '+e.message;}
  }
  function clearMap(){state.selected=null;$('routeTitle').textContent='Selecciona un circuito';$('routeSub').textContent='Presiona Ver ruta para consultar el trazado guardado.';$('routeSvg').hidden=true;$('routeMap').hidden=true;$('routePlaceholder').hidden=false;}
- function reporteMatriz(){const rows=state.visible,h=['Fecha','ID circuito','Equipo','Operador','Turno','Punto carguío','Lugar otros','Área/Sector','Agua cargada (L)','Supresor (kg)','Flujómetro aplica','N.º flujómetro','Lectura inicial','Lectura final','Unidad','Volumen flujómetro (L)','Distancia total (km)','Distancia regando (km)','Tiempo regando (min)','Velocidad máx (km/h)','Estado','Entregas a piscinas (L)','Entregas a perforadoras (L)','N.º entregas'];
-   const vals=rows.map(r=>[r.fecha_operacion,r.circuito_id,r.equipo,r.operador,r.turno,r.punto_carguio,r.punto_carguio_otro,r.area_sector,r.litros_cargados,r.supresor_kg,r.flujometro_aplica?'Sí':'No',r.flujometro_id,r.flujometro_lectura_inicio,r.flujometro_lectura_termino,r.flujometro_unidad,r.flujometro_volumen_l,r.distancia_km,r.distancia_regando_km,r.tiempo_regando_min,r.velocidad_max_kmh,r.estado,r.litros_entregados_piscinas,r.litros_entregados_perforadoras,r.cantidad_entregas]);return [h,...vals]}
+ function reporteMatriz(){const rows=state.visible,h=['Fecha','ID circuito','Equipo','Operador','Turno','Punto carguío','Lugar otros','Área/Sector','Agua cargada (L)','Supresor (kg)','Flujómetro aplica','Lectura inicial','Lectura final','Unidad','Volumen flujómetro (L)','Distancia total (km)','Distancia regando (km)','Tiempo regando (min)','Velocidad máx (km/h)','Estado','Entregas a piscinas (L)','Entregas a perforadoras (L)','N.º entregas'];
+   const vals=rows.map(r=>[r.fecha_operacion,r.circuito_id,r.equipo,r.operador,r.turno,r.punto_carguio,r.punto_carguio_otro,r.area_sector,r.litros_cargados,r.supresor_kg,r.flujometro_aplica?'Sí':'No',r.flujometro_lectura_inicio,r.flujometro_lectura_termino,r.flujometro_unidad,r.flujometro_volumen_l,r.distancia_km,r.distancia_regando_km,r.tiempo_regando_min,r.velocidad_max_kmh,r.estado,r.litros_entregados_piscinas,r.litros_entregados_perforadoras,r.cantidad_entregas]);return [h,...vals]}
  function reporteEntregasMatriz(){const head=['Circuito','Fecha operación','Camión aljibe','Operador','Tipo','N.º perforadora / Piscina','Litros entregados','Fecha y hora','Latitud','Longitud','Precisión (m)'];
    return [head,...detalleEntregas(state.visible).map(e=>[e.circuito_id,e.fecha_operacion,e.equipo,e.operador,e.tipo,e.identificador,e.litros,e.fecha_iso,e.lat??'',e.lon??'',e.precision_m??''])];}
  function exportEntregasCSV(){if(state.partial)return;const matrix=reporteEntregasMatriz();if(matrix.length<2)return;
@@ -374,7 +374,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
    render();
  }
  init();
- window.ICV_SUPERVISOR_DIAG=Object.freeze({version:'0.7.1',getState:()=>({autorizado:!!state.sid,fuente:state.source,filas:state.rows.length,visibles:state.visible.length,parcial:state.partial})});
+ window.ICV_SUPERVISOR_DIAG=Object.freeze({version:'0.8.2',getState:()=>({autorizado:!!state.sid,fuente:state.source,filas:state.rows.length,visibles:state.visible.length,parcial:state.partial})});
 })();
 </script>
 </body></html>
