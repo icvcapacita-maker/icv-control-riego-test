@@ -53,6 +53,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
     <a class="navlink active" href="#resumen"><span class="nav-icon">▥</span>Panel General</a>
     <a class="navlink" href="#mapa"><span class="nav-icon">⌖</span>Mapa de recorridos</a>
     <a class="navlink" href="#circuitos"><span class="nav-icon">▤</span>Circuitos</a>
+    <a class="navlink" href="#dispositivos09"><span class="nav-icon">▣</span>Tablets</a>
     <a class="navlink" href="#reportes"><span class="nav-icon">↓</span>Reportes</a>
     <a class="navlink" href="./index.html"><span class="nav-icon">←</span>Operador</a>
     <div class="sidebar-footer">ICV · Salares Norte<br>Consulta central por PIN y sesión temporal.</div>
@@ -86,7 +87,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
     <div class="two-col">
       <section class="panel" id="mapa"><div class="panel-red">⌖ · Mapa de recorridos sincronizados</div>
         <div class="headerline"><div class="title" id="routeTitle">Selecciona un circuito</div><button class="btn outline no-print" id="clearRoute">Limpiar mapa</button></div>
-        <p class="sub" id="routeSub">Las rutas estarán disponibles al presionar «Ver ruta». Imagen satelital histórica 2016, no representa pistas actuales. No hay GPS en vivo.</p>
+        <p class="sub" id="routeSub">Recorridos históricos sobre ortofoto ICV privada cuando está descargada. No es navegación operacional ni GPS en vivo.</p>
         <div class="map-box" style="margin-top:11px"><div id="routeMap" hidden></div><div id="routeSvg" hidden></div><div id="routePlaceholder" class="map-placeholder"><div><strong>Esperando selección de recorrido</strong><p>El mapa distinguirá tramos regando (verde) y desplazamiento (gris).</p></div></div></div>
         <div class="map-legend"><span><i class="swatch"></i>Regando</span><span><i class="swatch gray"></i>En desplazamiento</span><span>● Posición final del circuito</span></div>
       </section>
@@ -110,6 +111,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
       <div class="headerline"><p class="sub" id="tableCount">0 registros</p><button class="btn outline no-print" id="exportCsvQuick">↓ CSV</button></div>
       <div class="scroll"><table><thead><tr><th>Fecha</th><th>Equipo</th><th>Punto de carguío</th><th>Agua (L)</th><th>Supresor (kg)</th><th>Sector</th><th>Flujómetro</th><th>Km total</th><th>Km regando</th><th>Min. riego</th><th>Estado</th><th>Ruta</th></tr></thead><tbody id="tbody"></tbody></table></div>
     </section>
+    <section class="panel" id="dispositivos09">
+      <div class="panel-red">▣ · Tablets autorizadas (máximo 5)</div>
+      <div class="headerline"><p class="sub">Activación individual una sola vez. Revocación en línea desde supervisor.</p>
+        <button class="btn outline" type="button" id="recargarTablets09">Actualizar lista</button></div>
+      <div class="scroll"><table style="min-width:700px"><thead><tr><th>Tablet</th><th>Estado</th><th>Fecha activación</th><th>Última sincronización</th><th>Acción</th></tr></thead><tbody id="tabletsTbody09"></tbody></table></div>
+      <p class="muted" id="tabletsMensaje09">Inicia sesión para consultar autorizaciones. Los códigos se crean desde Apps Script.</p>
+    </section>
     <div class="report-grid">
       <section class="panel"><div class="panel-red">▦ · Resumen por área / sector</div>
         <div class="scroll" style="max-height:250px"><table style="min-width:550px"><thead><tr><th>Sector</th><th>Circuitos</th><th>Agua (L)</th><th>Supresor (kg)</th><th>Km regando</th></tr></thead><tbody id="sectorTbody"></tbody></table></div>
@@ -123,22 +131,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
     </div>
   </main>
 </div>
-<footer class="foot">ICV · Ingeniería Civil Vicente · Faena Salares Norte · Control de Riego & GPS v0.8.2 · Informes con trazabilidad de circuitos recibidos.</footer>
+<footer class="foot">ICV · Ingeniería Civil Vicente · Faena Salares Norte · Control de Riego & GPS v0.9.0 · Informes con trazabilidad de circuitos recibidos.</footer>
 </div>
 <script src="./config-publica.js"></script>
+<script src="./ortofoto09.js"></script>
 <script>
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);
  const state={sid:'',sessionKey:'',url:'',source:'cloud',rows:[],visible:[],partial:false,map:null,tiles:null,layers:[],selected:null};
-  // ÚNICA capa base: imagen satelital Sentinel-2 2016 (CC BY 4.0), no actualizada.
-  // Para ortofotos recientes: integrar únicamente un proveedor con licencia empresarial.
-  // El GPS y las rutas continúan operando si el servidor externo de teselas no responde.
- const SAT_MAP = Object.freeze({
-    url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',
-    attribution: 'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (Copernicus Sentinel 2016, CC BY 4.0)',
-    maxNativeZoom: 14
-  });
+  // La ortofoto se obtiene solo tras iniciar sesion como supervisor.
  const cfgKey='icv_riego_v1_sync_config';
  const fmt=(v,d=0)=>new Intl.NumberFormat('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number(v)||0);
  const num=v=>Number.isFinite(Number(v))?Number(v):0;
@@ -221,6 +223,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
        throw new Error(response.mensaje||'Login rechazado. Ejecuta diagnosticarSupervisor06() para verificar el PIN configurado.');
      state.sid=response.sid;state.sessionKey=response.clave_sesion;state.url=url;
      localStorage.setItem('icv_riego_v05_apiurl',url);$('loginPin').value='';$('loginGate').hidden=true;$('supervisorApp').hidden=false;
+     cargarTablets09();ICV_MAP09.ensure({session_id:state.sid,sessionKey:state.sessionKey});
      status('Acceso autorizado. Consulta los circuitos desde Google Sheets.');
      await consultar();
    }catch(err){$('loginError').textContent=err.message;$('loginError').hidden=false;}
@@ -309,10 +312,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
    const add=(name,attrs)=>{const a=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attrs))a.setAttribute(k,String(v));svg.append(a);return a};
    for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];add('line',{x1:xx(a.lon),y1:yy(a.lat),x2:xx(b.lon),y2:yy(b.lat),stroke:b.regando===true?'#16A34A':'#768595','stroke-width':10,'stroke-linecap':'round'});}
    const end=points.at(-1);add('circle',{cx:xx(end.lon),cy:yy(end.lat),r:15,fill:'#fff',stroke:'#26313D','stroke-width':5});}
- function drawRoute(r,points){$('routePlaceholder').hidden=!!points.length;const useMap=!!window.L&&navigator.onLine;
+ function drawRoute(r,points){$('routePlaceholder').hidden=!!points.length;const useMap=!!window.L;
    $('routeMap').hidden=!useMap;$('routeSvg').hidden=useMap||!points.length;if(!points.length)return;
    if(!useMap){svgRoute(points);return;}
-   try{if(!state.map){state.map=L.map('routeMap',{preferCanvas:true});}if(!state.tiles)state.tiles=L.tileLayer(SAT_MAP.url,{minZoom:2,maxNativeZoom:SAT_MAP.maxNativeZoom,maxZoom:20,attribution:SAT_MAP.attribution}).addTo(state.map);
+   try{if(!state.map){state.map=L.map('routeMap',{preferCanvas:true});}if(!state.tiles && ICV_MAP09.ready)state.tiles=ICV_MAP09.attach(state.map);
      for(const layer of state.layers)state.map.removeLayer(layer);state.layers=[];
      for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];state.layers.push(L.polyline([[a.lat,a.lon],[b.lat,b.lon]],{color:b.regando===true?'#16A34A':'#768595',weight:6}).addTo(state.map));}
      const a=points[0],z=points.at(-1);state.layers.push(L.circleMarker([z.lat,z.lon],{radius:8,color:'#26313D',fillColor:'#fff',fillOpacity:1}).addTo(state.map));
@@ -362,19 +365,57 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
  }
  function exportXLSX(){if(!state.visible.length||state.partial)return;const blob=zipStore(xlsxFiles()),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='ICV_Riego_'+$('desde').value+'_'+$('hasta').value+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  function pdf(){if(!state.visible.length||state.partial)return;window.print();}
+
+ async function cargarTablets09(){
+   if(!state.sid)return;
+   const tbody=$('tabletsTbody09');$('tabletsMensaje09').textContent='Consultando tablets autorizadas...';
+   try{
+     const ts=Date.now(),sig=await hmac('dispositivos09|listar|'+ts,state.sessionKey);
+     const result=await jsonp(state.url,{accion:'dispositivos09',ts,sig,session_id:state.sid});
+     if(!result.ok)throw Error(result.mensaje||result.codigo||'Consulta rechazada.');
+     tbody.replaceChildren();
+     for(const d of result.tablets||[]){
+       const row=el('tr');
+       const estado=d.estado==='ACTIVA'?'Autorizada':d.estado==='REVOCADA'?'Revocada':'Sin activar';
+       for(const label of [d.alias,estado,d.activado_utc||'—',d.ultima_sincronizacion_utc||'—'])row.appendChild(el('td','',label));
+       const cell=el('td');
+       if(d.estado==='ACTIVA'){
+         const btn=el('button','btn lightred','Revocar');btn.type='button';
+         btn.addEventListener('click',()=>revocarTabletDesdeSupervisor09(d,btn));cell.append(btn);
+       }else cell.textContent='—';
+       row.append(cell);tbody.append(row);
+     }
+     $('tabletsMensaje09').textContent='Cinco dispositivos posibles; no es necesaria la validación diaria.';
+   }catch(err){$('tabletsMensaje09').textContent='No fue posible consultar tablets: '+err.message;}
+ }
+ async function revocarTabletDesdeSupervisor09(d,btn){
+   if(!state.sid||!confirm('¿Revocar definitivamente '+d.alias+'? La tablet perderá acceso al servidor cuando vuelva a conectarse.'))return;
+   btn.disabled=true;
+   try{
+     const ts=Date.now(),sol=rand();
+     const sig=await hmac('revocar09|'+d.device_id+'|'+ts,state.sessionKey);
+     await fetch(state.url,{method:'POST',mode:'no-cors',redirect:'follow',cache:'no-store',
+       headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({version:1,
+         accion:'revocar_dispositivo09',device_id:d.device_id,session_id:state.sid,solicitud_id:sol,ts,sig})});
+     await wait(1000);await cargarTablets09();
+   }catch(err){$('tabletsMensaje09').textContent='No se pudo confirmar revocacion: '+err.message;btn.disabled=false;}
+ }
+
  function init(){initConfig();const hoy=new Date();$('hasta').value=isoDate(hoy);$('desde').value=isoDate(new Date(hoy.getTime()-6*86400000));
    $('topDate').textContent=new Intl.DateTimeFormat('es-CL',{timeZone:'America/Santiago',dateStyle:'medium'}).format(hoy);
    $('loginForm').addEventListener('submit',login);$('diagnosticoBtn').addEventListener('click',diagnosticarConexion);$('logoutBtn').addEventListener('click',logout);$('sourceCloud').addEventListener('click',()=>selectSource('cloud'));$('sourceLocal').addEventListener('click',()=>selectSource('local'));$('consultarBtn').addEventListener('click',()=>consultar());
    for(const id of ['equipoFiltro','sectorFiltro','puntoFiltro','turnoFiltro'])$(id).addEventListener(id==='equipoFiltro'?'input':'change',render);
    $('incluirDemo').addEventListener('change',()=>{if(state.source==='local')render();else status('Para incluir DEMO de Sheets pulsa Consultar datos.');});
+   $('recargarTablets09').addEventListener('click',cargarTablets09);
    $('exportEntregasCsv').addEventListener('click',exportEntregasCSV);
    $('exportCsv').addEventListener('click',exportCSV);$('exportCsvQuick').addEventListener('click',exportCSV);$('exportXlsx').addEventListener('click',exportXLSX);$('exportPdf').addEventListener('click',pdf);$('clearRoute').addEventListener('click',clearMap);
    window.addEventListener('icv-leaflet-ready',()=>{if(state.selected)drawRoute(state.selected.r,state.selected.points)});
+   window.addEventListener('icv-map-ready',()=>{if(state.map&&!state.tiles)state.tiles=ICV_MAP09.attach(state.map);if(state.selected)drawRoute(state.selected.r,state.selected.points);});
    document.querySelectorAll('.navlink[href^="#"]').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.navlink').forEach(x=>x.classList.remove('active'));a.classList.add('active');}));
    render();
  }
  init();
- window.ICV_SUPERVISOR_DIAG=Object.freeze({version:'0.8.2',getState:()=>({autorizado:!!state.sid,fuente:state.source,filas:state.rows.length,visibles:state.visible.length,parcial:state.partial})});
+ window.ICV_SUPERVISOR_DIAG=Object.freeze({version:'0.9.0',getState:()=>({autorizado:!!state.sid,fuente:state.source,filas:state.rows.length,visibles:state.visible.length,parcial:state.partial})});
 })();
 </script>
 </body></html>

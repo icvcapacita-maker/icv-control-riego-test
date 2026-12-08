@@ -181,7 +181,14 @@
       #runningScreen .riego-indicator{padding:9px 12px;font-size:14px}
       #runningScreen .map-shell{height:42vh;min-height:280px}
     }
-  </style>
+  
+    /* Activación única - credencial individual para las cinco tablets */
+    .gate09{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:18px;background:rgba(22,27,31,.90)}
+    .gate-card09{background:#fff;color:#26313D;width:min(490px,100%);padding:25px;border-radius:18px;box-shadow:0 24px 70px #0008}
+    .gate-card09 h2{font-size:22px;margin:4px 0 8px}.gate-card09 p{color:#66717D;font-size:13px;line-height:1.55}
+    .gate-card09 input{width:100%;height:54px;border:2px solid #CDD4DC;border-radius:10px;padding:10px 12px;font-size:17px;letter-spacing:2px;margin-top:10px}
+    .mapstatus09{font-size:12px;color:#384758;background:#F0F3F6;border:1px solid #D9DFE5;padding:8px 12px;border-radius:9px;margin:9px 0}
+</style>
 </head>
 <body>
 <div class="app">
@@ -249,6 +256,7 @@
           <div id="formErrorSummary" class="form-error-summary" role="alert" hidden></div>
           <button class="button primary full" type="submit" id="startBtn" disabled>▶ &nbsp; Iniciar circuito y GPS</button><div class="active-form-note" id="formActiveNotice" hidden>✓ Circuito en curso · Los datos del equipo quedan bloqueados hasta finalizar.</div>
         </form>
+        <div class="mapstatus09" id="mapaStatus09" aria-live="polite">Ortofoto ICV: comprobando almacenamiento privado…</div>
         <div class="install-operator" id="installOperatorPanel">
           <button id="installPwaButton" class="button light full" type="button">⬇ &nbsp; Instalar aplicación en esta tablet</button>
           <p class="minor" id="pwaInstallHint">En Android usa Chrome → Instalar aplicación. En iPad/iPhone: Compartir → Añadir a pantalla de inicio.</p>
@@ -331,6 +339,7 @@
       </div>
       <div class="card map-card" id="runningMapCard"><div class="card-body">
         <div class="route-header"><div><h2>Recorrido GPS</h2><div class="section-sub">Verde: regando · Gris: en desplazamiento.</div></div><button class="button light" type="button" style="min-height:38px;padding:9px 11px;font-size:12px" id="followButton">◎ Seguir</button></div>
+        <div class="mapstatus09" id="mapaStatusRunning09" role="status">Ortofoto: comprobando disponibilidad...</div>
         <div class="map-shell" id="mapShell"><div id="map" aria-label="Mapa del recorrido"></div><div id="mapFallback" class="map-fallback" hidden><svg id="routeSvg" viewBox="0 0 1000 650" aria-label="Vista vectorial del recorrido"></svg><div class="fallback-note">Trazado vectorial disponible sin mapa base</div></div><div class="map-ribbon" id="mapRibbon">A la espera de coordenadas</div></div>
         <div class="legend"><span><i class="line"></i>Regando</span><span><i class="line transit"></i>En desplazamiento</span><span>● Posición actual</span></div>
       </div></div>
@@ -411,23 +420,31 @@
       </div></div>
     </section>
   </main>
-  <footer class="footer">ICV · Salares Norte · Control de Riego GPS v0.8.2 · Control de riego en tablet · Configurar la app con el vehículo detenido.</footer>
+  <footer class="footer">ICV · Salares Norte · Control de Riego GPS v0.9.0 · Control de riego en tablet · Configurar la app con el vehículo detenido.</footer>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div class="gate09" id="activarTablet09" hidden>
+  <div class="gate-card09">
+    <p style="font-weight:900;color:#D32F2F;letter-spacing:1px">ICV · CONTROL DE RIEGO GPS</p>
+    <h2>Activación única de tablet</h2>
+    <p>Esta verificación se realiza una sola vez por equipo. Pide al administrador tu código individual. No necesitas cuenta Google.</p>
+    <form id="formActivacion09">
+      <label for="codigoActivacion09"><strong>Código de activación (24 caracteres)</strong></label>
+      <input id="codigoActivacion09" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="31" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX" required>
+      <button type="submit" id="btnActivar09" class="button primary full" style="margin-top:14px">Autorizar esta tablet</button>
+    </form>
+    <p id="estadoActivacion09" role="status" aria-live="polite">Se necesita conexión a internet solo durante la activación inicial.</p>
+  </div>
+</div>
+<script src="./config-publica.js"></script>
+<script src="./ortofoto09.js"></script>
 <script>
 'use strict';
 (() => {
-  /* ETAPA 3: registro local; sincronizacion solo cuando se configura el receptor. */
+  /* ICV v0.9: GPS local, respaldo horario y mapa privado autenticado. */
   const STORAGE = Object.freeze({active:'icv_riego_v1_circuito_activo', pending:'icv_riego_v1_circuitos_pendientes'});
   const CFG = Object.freeze({maxAccuracyM:60, maxJumpM:200, minSpeedKmh:2, minMovementM:7, maxSpeedKmh:120, fixedLimitKmh:50, stationaryKeepaliveMs:90000, autoSaveMs:5000, maxPoints:10000});
-  // ÚNICA capa base: imagen satelital Sentinel-2 2016 (CC BY 4.0), no actualizada.
-  // Para ortofotos recientes: integrar únicamente un proveedor con licencia empresarial.
-  // El GPS y las rutas continúan operando si el servidor externo de teselas no responde.
-  const SAT_MAP = Object.freeze({
-    url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',
-    attribution: 'EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOX</a> (Copernicus Sentinel 2016, CC BY 4.0)',
-    maxNativeZoom: 14
-  });
+  // La ortofoto solo se descarga tras autenticar la tablet o el supervisor.
   const demoQuery = new URLSearchParams(location.search).get('demo') === '1';
   const $ = id => document.getElementById(id);
   const estado = {circuito:null,watchId:null,wakeLock:null,map:null,osmTiles:null,marker:null,segments:[],follow:true,saveTime:0,gpsTime:null,accuracy:null,currentSpeed:0,discarded:0,excess:false,storageOK:false,gpsError:null,timer:null,demoUsed:false};
@@ -528,9 +545,10 @@
   }
   function actualizarHabilitacion(mostrarErrores=false){
     const v=validarApertura(),activo=!!estado.circuito;
-    $('startBtn').disabled=!v.ok||!estado.storageOK||activo;
-    $('formProgress').classList.toggle('ready',v.ok&&estado.storageOK);
-    $('formProgress').textContent=!estado.storageOK?'No se puede iniciar: almacenamiento local no disponible.':v.ok?'✓ Registro completo. Puedes iniciar el circuito.':`Pendiente (${v.problemas.length}): `+v.problemas.join(' · ');
+    const tabletActiva=!!window.ICV_MAP09?.autorizado();
+    $('startBtn').disabled=!v.ok||!estado.storageOK||activo||!tabletActiva;
+    $('formProgress').classList.toggle('ready',v.ok&&estado.storageOK&&tabletActiva);
+    $('formProgress').textContent=!estado.storageOK?'No se puede iniciar: almacenamiento local no disponible.':!tabletActiva?'Activa esta tablet una sola vez para iniciar.':v.ok?'✓ Registro completo. Puedes iniciar el circuito.':`Pendiente (${v.problemas.length}): `+v.problemas.join(' · ');
     if(mostrarErrores){
       $('formErrorSummary').hidden=v.ok;
       $('formErrorSummary').textContent=v.ok?'':v.problemas.join(' · ');
@@ -542,6 +560,7 @@
     return v;
   }
   function startFromForm(ev){ev.preventDefault();
+    if(!window.ICV_MAP09?.autorizado()){warn('Tablet sin autorizacion. Solicita la activacion inicial al administrador.');return;}
     if(!estado.storageOK){warn('Almacenamiento local no disponible. No es seguro iniciar un circuito.');return;}
     if(estado.circuito){toast('Ya existe un circuito en curso.');return;}
     const v=actualizarHabilitacion(true);
@@ -723,10 +742,10 @@
     }catch(e){console.warn('Leaflet no disponible:',e);estado.map=null;$('mapFallback').hidden=false;drawFallback();}
   }
   function updateMapBase(){if(!estado.map||!window.L)return;
-    if(navigator.onLine&&!estado.osmTiles){estado.osmTiles=L.tileLayer(SAT_MAP.url,{minZoom:2,maxNativeZoom:SAT_MAP.maxNativeZoom,maxZoom:20,attribution:SAT_MAP.attribution,crossOrigin:false}).addTo(estado.map);}
-    if(!navigator.onLine&&estado.osmTiles){estado.map.removeLayer(estado.osmTiles);estado.osmTiles=null;}
+    if(!estado.osmTiles&&window.ICV_MAP09?.ready)estado.osmTiles=ICV_MAP09.attach(estado.map);
     const count=estado.circuito?estado.circuito.puntos.length:0;
-    text('mapRibbon',navigator.onLine?'Satélite Sentinel-2 2016 (referencial) · GPS '+count+' puntos':'Sin conexión · trazado GPS local '+count+' puntos');
+    text('mapRibbon',(ICV_MAP09.ready?'Ortofoto ICV actualizada (27-11) · offline':
+      'Ortofoto privada pendiente · GPS activo')+' · GPS '+count+' puntos');
   }
   function drawFallback(){const svg=$('routeSvg');svg.replaceChildren();const c=estado.circuito,p=c?c.puntos:[];const ns='http://www.w3.org/2000/svg';
     const elem=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));svg.appendChild(el);return el;};
@@ -807,6 +826,7 @@
     $('retryGpsButton').addEventListener('click',()=>{if(estado.circuito&&estado.circuito.modo!=='DEMO'){iniciarGPS();requestWake();}});
     $('newCircuitButton').addEventListener('click',resetForNew);$('cancelEmptyButton').addEventListener('click',cancelEmptyCircuit);$('demoBtn').addEventListener('click',demoPoints);
     $('followButton').addEventListener('click',()=>{estado.follow=!estado.follow;text('followButton',estado.follow?'◎ Seguir':'◉ Vista libre');if(estado.follow&&estado.map&&estado.circuito&&estado.circuito.puntos.length){const p=estado.circuito.puntos.at(-1);estado.map.setView([p.lat,p.lon],17);}});
+    window.addEventListener('icv-map-ready',()=>{updateMapBase();if(nube.historyMap&&!nube.historyTiles)nube.historyTiles=ICV_MAP09.attach(nube.historyMap);});
     window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);window.addEventListener('icv-leaflet-ready',initMap);
     document.addEventListener('visibilitychange',()=>{if(estado.circuito){persistActive(true);if(document.visibilityState==='visible')requestWake();}});
     window.addEventListener('pagehide',()=>{if(estado.circuito)persistActive(true);});
@@ -835,7 +855,8 @@
       ? (localStorage.getItem(SYNC_STORAGE.tokenLocal)||'')
       : (sessionStorage.getItem(SYNC_STORAGE.tokenSesion)||'');}
     catch(_) {token=''; /* Guardado local puede seguir operando sin sincronización */}
-    return {url:String(c.url||''),token,recordar:!!c.recordar,permitirDemo:!!c.permitirDemo};
+    const d=window.ICV_MAP09?.device();
+    return {url:d?ICV_MAP09.api():String(c.url||''),token:d?d.credencial:token,device_id:d?d.device_id:'',recordar:!!c.recordar,permitirDemo:!!c.permitirDemo};
   }
   function cargarConfig() {
     const c=configNube();
@@ -894,27 +915,28 @@
     if(c.puntos.length!==Number(c.resumen.puntos_esperados))throw new Error('Cantidad de puntos distinta al resumen.');
     for(let i=0;i<c.puntos.length;i++)if(c.puntos[i].indice!==i)throw new Error('Índices GPS no consecutivos.');
   }
-  async function envioOpaco(url,token,operation) {
+  async function envioOpaco(url,token,operation,deviceId="") {
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
     try {
       // La promesa resuelta NO confirma escritura. La confirmacion llega por JSONP firmado.
       await fetch(url,{method:'POST',mode:'no-cors',redirect:'follow',cache:'no-store',
         headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body:JSON.stringify(Object.assign({version:1,token},operation)),signal:controller.signal});
+        body:JSON.stringify(Object.assign({version:1},deviceId?{device_id:deviceId,credencial:token}:{token},operation)),signal:controller.signal});
     } finally {clearTimeout(timer);}
   }
-  async function firmaHmac(id,ts,token) {
+  async function firmaHmac(id,ts,token,esTablet=false,base=null) {
     if(!crypto||!crypto.subtle)throw new Error('Web Crypto no disponible. Necesitas HTTPS.');
-    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(token),
+    const secreto=esTablet?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join(''):token;
+    const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secreto),
       {name:'HMAC',hash:'SHA-256'},false,['sign']);
-    const sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('estado|'+id+'|'+ts));
+    const sig=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode((base||('estado|'+id))+'|'+ts));
     return Array.from(new Uint8Array(sig),b=>b.toString(16).padStart(2,'0')).join('');
   }
   async function verificarEnSheets(id,cfg) {
-    const ts=Date.now(),sig=await firmaHmac(id,ts,cfg.token);
+    const ts=Date.now(),sig=await firmaHmac(id,ts,cfg.token,!!cfg.device_id);
     const cb='icvAck_'+uuid().slice(0,20);
     const url=new URL(cfg.url);
-    for(const [key,val] of Object.entries({accion:'estado',circuito_id:id,ts:String(ts),sig,prefix:cb}))url.searchParams.set(key,val);
+    for(const [key,val] of Object.entries({accion:'estado',circuito_id:id,device_id:cfg.device_id||'',ts:String(ts),sig,prefix:cb}))url.searchParams.set(key,val);
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');let terminado=false;
       const limpieza=()=>{clearTimeout(timer);script.remove();try{delete window[cb];}catch(_){window[cb]=undefined;}};
@@ -943,15 +965,15 @@
       estado_local:'SINCRONIZADO',sincronizado_en_iso:new Date().toISOString(),error_sync:''
     });
     text('syncInfo','Circuito '+id.slice(0,17)+' · enviando resumen');
-    await envioOpaco(cfg.url,cfg.token,{accion:'guardar_resumen',resumen:c.resumen});
+    await envioOpaco(cfg.url,cfg.token,{accion:'guardar_resumen',resumen:c.resumen},cfg.device_id);
     for(let i=0;i<c.puntos.length;i+=400) {
       const lote=Math.floor(i/400)+1;
       text('syncInfo','Circuito '+id.slice(0,17)+' · lote '+lote+'/'+Math.ceil(c.puntos.length/400));
       await envioOpaco(cfg.url,cfg.token,{accion:'guardar_lote',circuito_id:id,
-        lote_id:'L'+String(lote).padStart(4,'0'),puntos:c.puntos.slice(i,i+400)});
+        lote_id:'L'+String(lote).padStart(4,'0'),puntos:c.puntos.slice(i,i+400)},cfg.device_id);
     }
     text('syncInfo','Circuito '+id.slice(0,17)+' · solicitando finalización');
-    await envioOpaco(cfg.url,cfg.token,{accion:'finalizar',circuito_id:id});
+    await envioOpaco(cfg.url,cfg.token,{accion:'finalizar',circuito_id:id},cfg.device_id);
     // El GET JSONP autenticado es el UNICO criterio de sincronizacion confirmada.
     for(let intento=0;intento<3;intento++) {
       await pausa(intento===0?1200:2600);
@@ -1055,7 +1077,7 @@
   function dibujarRutaHistorica(c) {
     const puntos=c.puntos;
     const mapDiv=campo('historyMap'),fallback=campo('historySvgFallback');
-    if(window.L&&navigator.onLine){
+    if(window.L){
       try {
         fallback.hidden=true;mapDiv.hidden=false;
         if(!nube.historyMap) {
@@ -1065,8 +1087,7 @@
         m.invalidateSize();
         for(const layer of nube.historyLayers)m.removeLayer(layer);
         nube.historyLayers=[];
-        if(!nube.historyTiles){nube.historyTiles=L.tileLayer(SAT_MAP.url,
-          {minZoom:2,maxNativeZoom:SAT_MAP.maxNativeZoom,maxZoom:20,attribution:SAT_MAP.attribution}).addTo(m);}
+        if(!nube.historyTiles && window.ICV_MAP09?.ready)nube.historyTiles=ICV_MAP09.attach(m);
         // Agrupa tramos consecutivos del mismo color para evitar miles de capas.
         let currentColor=null, coords=[];
         const flush=()=>{if(coords.length>1)nube.historyLayers.push(L.polyline(coords,{color:currentColor,weight:5,opacity:.9}).addTo(m));};
@@ -1161,6 +1182,71 @@
     const a=document.createElement('a');a.href=url;a.download='ICV_Respaldo_Local_'+zoneDate(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
+
+  /* Respaldo parcial de circuito abierto: cada 60 min / al recuperar conexion.
+   * Nunca marca un circuito como CERRADO. Requiere confirmacion en Sheets. */
+  const horario09={ejecutando:false,ultimoIntento:0};
+  async function verRespaldo09(c,cfg){
+    const ts=Date.now(),sig=await firmaHmac(c.resumen.circuito_id,ts,cfg.token,true,'parcial|'+c.resumen.circuito_id);
+    const cb='icvAck_'+uuid().slice(0,20),u=new URL(cfg.url);
+    for(const [k,v] of Object.entries({accion:'respaldo_estado09',circuito_id:c.resumen.circuito_id,
+      device_id:cfg.device_id,ts:String(ts),sig,prefix:cb}))u.searchParams.set(k,v);
+    return new Promise((resolve,reject)=>{
+      const el=document.createElement('script');let done=false;
+      const clear=()=>{clearTimeout(timer);el.remove();try{delete window[cb]}catch(_){window[cb]=undefined;}};
+      const finish=(err,obj)=>{if(done)return;done=true;clear();err?reject(err):resolve(obj);};
+      const timer=setTimeout(()=>finish(Error('Servidor sin acuse del respaldo parcial.')),35000);
+      window[cb]=x=>finish(null,x);el.onerror=()=>finish(Error('No responde el backend del respaldo.'));
+      el.src=u.toString();document.head.appendChild(el);
+    });
+  }
+  async function respaldarActivo09(forzar=false){
+    if(horario09.ejecutando||!navigator.onLine||!estado.circuito||document.visibilityState!=='visible')return;
+    const cfg=configNube();if(!cfg.device_id||!cfg.token||!cfg.url)return;
+    const c=estado.circuito;
+    if(c.modo==='DEMO'&&!cfg.permitirDemo)return;
+    const referencia=Number(c.respaldo09_ultimo_intento_ms)||Date.parse(c.resumen.inicio_iso);
+    if(!forzar&&Date.now()-referencia<3600000)return;
+    horario09.ejecutando=true;c.respaldo09_ultimo_intento_ms=Date.now();persistActive(true);
+    try{
+      const snapshot=c.puntos.slice();
+      let conf=await verRespaldo09(c,cfg);
+      if(!conf.ok)throw Error(conf.mensaje||conf.codigo||'No se pudo validar respaldo previo.');
+      let desde=Number(conf.puntos_respaldados)||0;
+      if(desde>snapshot.length)throw Error('El servidor tiene mas puntos que esta tablet. No sobrescribir.');
+      let latidoPendiente=desde===snapshot.length;
+      while(desde<snapshot.length||latidoPendiente){
+        const slice=latidoPendiente?[]:snapshot.slice(desde,desde+400),esperados=desde+slice.length;
+        latidoPendiente=false;const inicioEnvio=Date.now();
+        await envioOpaco(cfg.url,cfg.token,{accion:'respaldo_parcial09',circuito_id:c.resumen.circuito_id,
+          desde,puntos:slice,resumen:{operador:c.resumen.operador,equipo:c.resumen.equipo,
+            turno:c.resumen.turno,fecha_operacion:c.resumen.fecha_operacion,inicio_iso:c.resumen.inicio_iso,
+            distancia_km:round(c.totalMetros/1000,3),regando:c.regando,modo:c.modo,
+            litros_cargados:c.resumen.litros_cargados,punto_carguio:c.resumen.punto_carguio,
+            punto_carguio_otro:c.resumen.punto_carguio_otro,supresor_kg:c.resumen.supresor_kg,
+            eventos_riego:c.eventos_riego,entregas_agua:c.entregas_agua,
+            ultima_fecha_gps:snapshot.length?snapshot[snapshot.length-1].fecha_iso:''}},cfg.device_id);
+        // El POST es opaco. Si el acuse no llego, no afirmar que Sheets recibio.
+        let confirmado=false;
+        for(let j=0;j<4;j++){
+          await pausa(j===0?800:1600);
+          conf=await verRespaldo09(c,cfg);
+          if(!conf.ok)throw Error(conf.mensaje||conf.codigo||'Respaldo rechazado.');
+          if(Number(conf.puntos_respaldados)>=esperados &&
+            (slice.length>0||(conf.encontrado&&Date.parse(conf.ultimo_respaldo_utc)>=inicioEnvio-5000))){confirmado=true;break;}
+        }
+        if(!confirmado)throw Error('Envio parcial no confirmado. Se verificara de nuevo.');
+        desde=esperados;
+      }
+      c.respaldo09_confirmado=desde;c.respaldo09_ultima_confirmacion_iso=new Date().toISOString();
+      persistActive(true);
+      if($('mapaStatusRunning09'))text('mapaStatusRunning09',
+        'Ortofoto: '+(ICV_MAP09.ready?'disponible':'pendiente')+' · Respaldo horario: '+desde+' puntos confirmados en Sheets');
+    }catch(err){console.warn('Respaldo horario v0.9:',err);
+      if($('mapaStatusRunning09'))text('mapaStatusRunning09','Respaldo horario pendiente: '+err.message);
+    }finally{horario09.ejecutando=false;}
+  }
+
   function conectarEtapa3() {
     cargarConfig();
     campo('syncConfigForm').addEventListener('submit',guardarConfig);
@@ -1179,22 +1265,48 @@
     });
     campo('syncDetailButton').addEventListener('click',()=>sincronizarPendientes(true,nube.historialSeleccionado));
     campo('historyDetailClose').addEventListener('click',()=>{campo('historyDetail').hidden=true;nube.historialSeleccionado=null;});
-    window.addEventListener('online',()=>setTimeout(iniciarSyncAutomatica,1200));
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')iniciarSyncAutomatica();});
+    window.addEventListener('online',()=>{setTimeout(iniciarSyncAutomatica,1200);setTimeout(()=>respaldarActivo09(true),2600);setTimeout(()=>ICV_MAP09.ensure(),3900);});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){iniciarSyncAutomatica();respaldarActivo09(false);}});
     window.addEventListener('icv-leaflet-ready',()=>{
       if(!campo('historyDetail').hidden&&nube.historialSeleccionado){
         const c=circuitosLocales().find(x=>x.resumen.circuito_id===nube.historialSeleccionado);
         if(c)dibujarRutaHistorica(c);
       }
     });
-    nube.autoTimer=setInterval(iniciarSyncAutomatica,120000);
+    nube.autoTimer=setInterval(iniciarSyncAutomatica,3600000);
+    setInterval(()=>respaldarActivo09(false),60000);
     actualizarEstadoNube();
     setTimeout(iniciarSyncAutomatica,1500);
   }
 
+  /* v0.9 - Activacion una vez por tablet; no interfiere con GPS existente. */
+  function activarInterfaz09(){
+    const d=ICV_MAP09.device(),overlay=$('activarTablet09');overlay.hidden=!!d;
+    if(d){text('estadoActivacion09',d.alias+' autorizada.');}
+    actualizarHabilitacion();
+  }
+  $('formActivacion09').addEventListener('submit',async ev=>{
+    ev.preventDefault();const btn=$('btnActivar09');btn.disabled=true;
+    text('estadoActivacion09','Validando codigo con el servidor…');
+    try{
+      const dev=await ICV_MAP09.activate($('codigoActivacion09').value);
+      $('codigoActivacion09').value='';
+      text('estadoActivacion09',dev.alias+' autorizada.');
+      activarInterfaz09();ICV_MAP09.ensure();
+    }catch(err){text('estadoActivacion09','No fue posible activar: '+err.message);}
+    finally{btn.disabled=false;}
+  });
+  window.addEventListener('icv-map-status',e=>{
+    const msg=String(e.detail?.message||'');
+    if($('mapaStatus09'))text('mapaStatus09','Ortofoto: '+msg);
+    if($('mapaStatusRunning09'))text('mapaStatusRunning09','Ortofoto: '+msg);
+    if(e.detail?.state==='lista')updateMapBase();
+  });
   init();
+  activarInterfaz09();
+  ICV_MAP09.initDevice();
   // Hook deliberadamente solo lectura para pruebas automatizadas; no altera telemetría.
-  window.ICV_RIEGO_DIAG=Object.freeze({version:'0.8.2',getState:()=>({activo:!!estado.circuito,puntos:estado.circuito?estado.circuito.puntos.length:0,regando:estado.circuito?estado.circuito.regando:false,tiempo_regando_min:estado.circuito?calcularMinutosRiego(estado.circuito):0,distancia_regando_km:estado.circuito?distanciaRegando(estado.circuito):0,distancia_m:estado.circuito?round(estado.circuito.totalMetros,2):0,descartadas:estado.discarded,estado_local:estado.circuito?estado.circuito.estado_local:'SIN_CIRCUITO',demo:demoQuery})});
+  window.ICV_RIEGO_DIAG=Object.freeze({version:'0.9.0',getState:()=>({activo:!!estado.circuito,puntos:estado.circuito?estado.circuito.puntos.length:0,regando:estado.circuito?estado.circuito.regando:false,tiempo_regando_min:estado.circuito?calcularMinutosRiego(estado.circuito):0,distancia_regando_km:estado.circuito?distanciaRegando(estado.circuito):0,distancia_m:estado.circuito?round(estado.circuito.totalMetros,2):0,descartadas:estado.discarded,estado_local:estado.circuito?estado.circuito.estado_local:'SIN_CIRCUITO',demo:demoQuery})});
 })();
 </script>
 <script>
@@ -1208,7 +1320,7 @@
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('./sw.js',{scope:'./'})
       .then(()=>navigator.serviceWorker.ready)
-      .then(()=>{offline.textContent='Modo sin conexión preparado (interfaz local). El mapa OSM necesita internet.';})
+      .then(()=>{offline.textContent='Interfaz offline preparada. La ortofoto privada quedará offline tras la primera descarga completa.';})
       .catch(err=>{offline.textContent='Modo offline no preparado: '+err.message;});
   } else offline.textContent='Para instalar y usar GPS, abre la página HTTPS en un navegador compatible.';
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;refrescar();});
